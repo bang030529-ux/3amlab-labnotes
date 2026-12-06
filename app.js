@@ -68,6 +68,9 @@ const els = {
   deployConfirmBtn: $("deployConfirmBtn"),
   deployCancelBtn: $("deployCancelBtn"),
   ownerTest: $("ownerTest"),
+  releaseRow: $("releaseRow"),
+  releasePendingBtn: $("releasePendingBtn"),
+  releaseNote: $("releaseNote"),
   ownerMintBtn: $("ownerMintBtn"),
   signBox: $("signBox"),
   signChain: $("signChain"),
@@ -92,7 +95,8 @@ const S = {
   account: null,
   walletChain: null,
   targetChain: 84532,
-  addresses: {}, // 발행자 모드에서 이 브라우저가 배포한 주소
+  addresses: {}, // 발행자 모드에서 이 브라우저가 배포·입력한 주소(표시용)
+  receipts: {}, // 배포 영수증으로 확인된 주소 — 발행자 시험 민팅은 이 주소로만
   plan: null, // 확인 화면에서 고정한 배포 계획
   pendingDeploy: null, // 전송했지만 아직 확정 전인 배포 {chain, hash}
   stats: null,
@@ -128,6 +132,7 @@ function loadStore() {
     const raw = JSON.parse(localStorage.getItem(STORE_KEY) || "{}");
     S.addresses = raw.addresses || {};
     S.pendingDeploy = raw.pendingDeploy && raw.pendingDeploy.hash ? raw.pendingDeploy : null;
+    S.receipts = raw.receipts || {};
     const t = Number(raw.targetChain);
     S.targetChain = CHAIN_IDS.includes(t) ? t : 84532;
     S.chainChosen = raw.chainChosen === true;
@@ -147,6 +152,7 @@ function saveStore() {
         targetChain: S.targetChain,
         chainChosen: S.chainChosen === true,
         pendingDeploy: S.pendingDeploy,
+        receipts: S.receipts,
       })
     );
   } catch {
@@ -430,6 +436,10 @@ async function runDeploy() {
   try {
     setBusy(true);
     if (!(await confirmStillValid(plan))) return;
+    if (S.plan !== plan) {
+      setMsg("배포 계획이 취소되어 전송을 중단했습니다. 필요하면 '배포 준비'를 다시 눌러 주세요.", "warn");
+      return;
+    }
     const hash = await walletRpc("eth_sendTransaction", [{ from: plan.account, data: plan.data }]);
     S.pendingDeploy = { chain: plan.chain, hash, sentAt: Date.now() };
     saveStore();
@@ -446,6 +456,7 @@ async function runDeploy() {
       );
     } else if (receipt.status === "0x1" && receipt.contractAddress) {
       S.addresses[plan.chain] = receipt.contractAddress;
+      S.receipts[plan.chain] = receipt.contractAddress;
       S.pendingDeploy = null;
       saveStore();
       addTx({ hash, status: "ok", address: receipt.contractAddress });
@@ -516,21 +527,16 @@ async function resumePendingDeploy() {
   if (!p) return false;
   const receipt = await rpcRead(p.chain, "eth_getTransactionReceipt", [p.hash]).catch(() => null);
   if (!receipt) {
-    // 2시간이 지나도 영수증이 없으면 드롭·대체된 것으로 보고 잠금을 푼다(사용자가 Basescan에서 확인)
-    const stale = p.sentAt && Date.now() - p.sentAt > 2 * 3600 * 1000;
-    if (stale) {
-      S.pendingDeploy = null;
-      saveStore();
-      setMsg("보낸 배포 트랜잭션의 결과를 찾지 못했습니다. Basescan에서 확인한 뒤 필요하면 다시 배포해 주세요.", "warn");
-      render();
-      return false;
-    }
-    setMsg("보낸 배포 트랜잭션이 아직 확정되지 않았습니다. 잠시 뒤 '새로고침'을 눌러 주세요.", "warn");
+    setMsg(
+      "보낸 배포 트랜잭션의 결과를 아직 찾지 못했습니다. 다시 배포하지 말고 Basescan에서 상태를 확인해 주세요. (잠금은 직접 해제할 수 있습니다.)",
+      "warn"
+    );
     render();
     return true;
   }
   if (receipt.status === "0x1" && receipt.contractAddress) {
     S.addresses[p.chain] = receipt.contractAddress;
+    S.receipts[p.chain] = receipt.contractAddress;
     addTx({ kind: "deploy", hash: p.hash, chain: p.chain, status: "ok", address: receipt.contractAddress });
     setMsg(`배포 확정 — ${receipt.contractAddress}`, "ok");
   } else {
@@ -546,9 +552,9 @@ async function resumePendingDeploy() {
 /** 발행자 시험 민팅 — 이 브라우저가 배포한 주소로만 보낸다(공개 민팅 대상과 별개). */
 async function runOwnerMint() {
   const chain = S.targetChain;
-  const address = ownerAddress(chain);
+  const address = S.receipts[chain];
   if (!address) {
-    setMsg("먼저 배포하거나 주소를 입력해 주세요.", "warn");
+    setMsg("시험 민팅은 이 브라우저에서 배포해 영수증으로 확인된 컨트랙트에서만 됩니다.", "warn");
     return;
   }
   if (!(await requireWallet()) || !(await ensureChain(chain))) return;
@@ -755,7 +761,14 @@ function render() {
       els.deployNote.textContent = "이 네트워크에 아직 배포된 컨트랙트가 없습니다. 평생 한 번만 보내면 됩니다.";
     }
     els.deployBtn.disabled = S.busy || Boolean(owner) || Boolean(S.pendingDeploy);
-    els.ownerTest.hidden = !owner || Boolean(S.pendingDeploy);
+    els.ownerTest.hidden = !S.receipts[S.targetChain] || Boolean(S.pendingDeploy);
+    els.releaseRow.hidden = !S.pendingDeploy;
+    if (S.pendingDeploy) {
+      const c = CFG.chains[S.pendingDeploy.chain];
+      els.releaseNote.innerHTML = c
+        ? `보낸 트랜잭션 <a class="link" href="${c.explorer}/tx/${S.pendingDeploy.hash}" target="_blank" rel="noopener">${S.pendingDeploy.hash.slice(0, 12)}…</a>`
+        : "";
+    }
   }
 
   // 민팅 영역 — 대상은 언제나 공식 주소
@@ -908,6 +921,16 @@ els.deployCancelBtn.addEventListener("click", () => {
 els.deployConfirmBtn.addEventListener("click", runDeploy);
 els.mintBtn.addEventListener("click", runMint);
 els.ownerMintBtn.addEventListener("click", runOwnerMint);
+els.releasePendingBtn.addEventListener("click", () => {
+  const p = S.pendingDeploy;
+  S.pendingDeploy = null;
+  saveStore();
+  setMsg(
+    p ? `잠금을 해제했습니다. 보냈던 트랜잭션 ${p.hash} 은 Basescan에서 확인할 수 있습니다.` : "잠금을 해제했습니다.",
+    "warn"
+  );
+  render();
+});
 els.useExistingBtn.addEventListener("click", () => {
   els.existingRow.hidden = !els.existingRow.hidden;
   if (!els.existingRow.hidden) els.existingInput.focus();
