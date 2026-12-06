@@ -67,6 +67,8 @@ const els = {
   deployBaseUri: $("deployBaseUri"),
   deployConfirmBtn: $("deployConfirmBtn"),
   deployCancelBtn: $("deployCancelBtn"),
+  ownerTest: $("ownerTest"),
+  ownerMintBtn: $("ownerMintBtn"),
   signBox: $("signBox"),
   signChain: $("signChain"),
   signContract: $("signContract"),
@@ -92,6 +94,7 @@ const S = {
   targetChain: 84532,
   addresses: {}, // 발행자 모드에서 이 브라우저가 배포한 주소
   plan: null, // 확인 화면에서 고정한 배포 계획
+  pendingDeploy: null, // 전송했지만 아직 확정 전인 배포 {chain, hash}
   stats: null,
   readError: false,
   busy: false,
@@ -124,6 +127,7 @@ function loadStore() {
   try {
     const raw = JSON.parse(localStorage.getItem(STORE_KEY) || "{}");
     S.addresses = raw.addresses || {};
+    S.pendingDeploy = raw.pendingDeploy && raw.pendingDeploy.hash ? raw.pendingDeploy : null;
     const t = Number(raw.targetChain);
     S.targetChain = CHAIN_IDS.includes(t) ? t : 84532;
     S.chainChosen = raw.chainChosen === true;
@@ -138,7 +142,12 @@ function saveStore() {
   try {
     localStorage.setItem(
       STORE_KEY,
-      JSON.stringify({ addresses: S.addresses, targetChain: S.targetChain, chainChosen: S.chainChosen === true })
+      JSON.stringify({
+        addresses: S.addresses,
+        targetChain: S.targetChain,
+        chainChosen: S.chainChosen === true,
+        pendingDeploy: S.pendingDeploy,
+      })
     );
   } catch {
     /* 저장이 막힌 브라우저에서도 페이지는 동작해야 한다 */
@@ -147,12 +156,15 @@ function saveStore() {
 
 /* ------------------------------ 주소 ------------------------------ */
 
-const officialAddress = (chain) => CFG.official?.[chain] || null;
+/** 공개 민팅 대상. 발행자 모드에서도 이 값만 쓴다(임의 컨트랙트로 유도되지 않게). */
+const officialAddress = (chain = S.targetChain) => CFG.official?.[chain] || null;
 
-/** 화면이 실제로 쓰는 주소. 방문자는 공식 주소만, 발행자는 로컬 배포 주소를 먼저 쓴다. */
-function activeAddress(chain = S.targetChain) {
-  if (S.mode === "owner") return S.addresses[chain] || officialAddress(chain);
-  return officialAddress(chain);
+/** 발행자 모드에서 이 브라우저가 배포했거나 입력한 주소. 표시·시험 민팅 전용. */
+const ownerAddress = (chain = S.targetChain) => S.addresses[chain] || null;
+
+/** 상태 표시용 주소(공식 우선, 없으면 발행자 자신의 주소) */
+function displayAddress(chain = S.targetChain) {
+  return officialAddress(chain) || (S.mode === "owner" ? ownerAddress(chain) : null);
 }
 
 /* ------------------------------ 지갑 ------------------------------ */
@@ -229,7 +241,7 @@ const call = (chain, to, data) => rpcRead(chain, "eth_call", [{ to, data }, "lat
 
 async function loadStats() {
   const chain = S.targetChain;
-  const address = activeAddress(chain);
+  const address = displayAddress(chain);
   S.stats = null;
   S.readError = false;
   if (!address) {
@@ -300,15 +312,20 @@ async function switchTo(chain) {
   await loadStats();
 }
 
+/** 지갑의 실제 활성 체인을 매번 다시 읽는다(캐시된 값을 신뢰하지 않는다). */
+async function readWalletChain() {
+  const hex = await walletRpc("eth_chainId");
+  S.walletChain = parseInt(hex, 16);
+  render();
+  return S.walletChain;
+}
+
 async function ensureChain(chain) {
   if (!S.account) return false;
-  if (S.walletChain === chain) return true;
+  if ((await readWalletChain().catch(() => null)) === chain) return true;
   const hex = "0x" + chain.toString(16);
   try {
     await walletRpc("wallet_switchEthereumChain", [{ chainId: hex }]);
-    S.walletChain = chain;
-    render();
-    return true;
   } catch (err) {
     if (err && err.code === 4001) {
       setMsg("네트워크 전환을 취소했습니다. 지갑에서 직접 " + CFG.chains[chain].name + "로 바꿔도 됩니다.", "warn");
@@ -316,31 +333,34 @@ async function ensureChain(chain) {
     }
     const unknown =
       err && (err.code === 4902 || (err.data && err.data.originalError && err.data.originalError.code === 4902));
-    if (unknown) return addChain(chain);
-    handleError(err, "네트워크 전환");
+    if (!unknown) {
+      handleError(err, "네트워크 전환");
+      return false;
+    }
+    // 체인이 지갑에 없으면 추가 → 추가만으로 활성 체인이 바뀌지는 않으므로 다시 전환한다
+    try {
+      const c = CFG.chains[chain];
+      await walletRpc("wallet_addEthereumChain", [
+        {
+          chainId: hex,
+          chainName: c.name,
+          nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+          rpcUrls: c.rpcUrls,
+          blockExplorerUrls: [c.explorer],
+        },
+      ]);
+      await walletRpc("wallet_switchEthereumChain", [{ chainId: hex }]);
+    } catch (e2) {
+      handleError(e2, "네트워크 추가");
+      return false;
+    }
+  }
+  const after = await readWalletChain().catch(() => null);
+  if (after !== chain) {
+    setMsg(`지갑 네트워크를 ${CFG.chains[chain].name}로 바꾸지 못했습니다. 지갑 앱에서 직접 바꿔 주세요.`, "warn");
     return false;
   }
-}
-
-async function addChain(chain) {
-  const c = CFG.chains[chain];
-  try {
-    await walletRpc("wallet_addEthereumChain", [
-      {
-        chainId: "0x" + chain.toString(16),
-        chainName: c.name,
-        nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
-        rpcUrls: c.rpcUrls,
-        blockExplorerUrls: [c.explorer],
-      },
-    ]);
-    S.walletChain = chain;
-    render();
-    return true;
-  } catch (err) {
-    handleError(err, "네트워크 추가");
-    return false;
-  }
+  return true;
 }
 
 /* ------------------------------ 배포 (발행자) ------------------------------ */
@@ -365,7 +385,7 @@ async function prepareDeploy() {
   if (!(await requireWallet())) return;
   // 가스 추정과 서명이 같은 체인에서 일어나도록 먼저 지갑 네트워크를 맞춘다
   if (!(await ensureChain(S.targetChain))) return;
-  if (activeAddress()) {
+  if (ownerAddress()) {
     els.existingRow.hidden = false;
     els.existingInput.focus();
     setMsg("이 네트워크에는 이미 컨트랙트가 있습니다. 주소를 바꾸려면 아래 입력창을 쓰세요.", "warn");
@@ -382,7 +402,7 @@ async function prepareDeploy() {
     plan.price = BigInt(priceHex);
     S.plan = plan;
     els.deployChain.textContent = `${CFG.chains[plan.chain].name} (chainId ${plan.chain})`;
-    els.deployGas.textContent = `${plan.gas} gas · 최대 ${formatEth(plan.gas * plan.price)} ETH (L1 데이터 비용 별도)`;
+    els.deployGas.textContent = `${plan.gas} gas · 예상 L2 실행분 약 ${formatEth(plan.gas * plan.price)} ETH (L1 데이터 비용 별도, 최종 금액은 지갑 확인 화면 기준)`;
     els.deployStart.textContent = fmtKST(plan.start);
     els.deployEnd.textContent = fmtKST(plan.end);
     els.deployBaseUri.textContent = plan.baseURI;
@@ -409,19 +429,26 @@ async function runDeploy() {
   if (!(await requireWallet()) || !(await ensureChain(plan.chain))) return;
   try {
     setBusy(true);
+    if (!(await confirmStillValid(plan))) return;
     const hash = await walletRpc("eth_sendTransaction", [{ from: plan.account, data: plan.data }]);
+    S.pendingDeploy = { chain: plan.chain, hash, sentAt: Date.now() };
+    saveStore();
+    els.deployConfirm.hidden = true;
+    S.plan = null;
     addTx({ kind: "deploy", hash, chain: plan.chain, status: "pending" });
     setMsg("배포 트랜잭션을 보냈습니다. 확정을 기다리는 중…");
     const receipt = await waitReceipt(plan.chain, hash);
     if (!receipt) {
       addTx({ hash, status: "waiting" });
-      setMsg("아직 확정되지 않았습니다. Basescan에서 상태를 확인해 주세요. 확정되면 '새로고침'을 눌러 주세요.", "warn");
+      setMsg(
+        "아직 확정되지 않았습니다. 트랜잭션이 살아 있으므로 다시 배포하지 마세요. '새로고침'을 누르면 확정을 이어서 확인합니다.",
+        "warn"
+      );
     } else if (receipt.status === "0x1" && receipt.contractAddress) {
       S.addresses[plan.chain] = receipt.contractAddress;
+      S.pendingDeploy = null;
       saveStore();
       addTx({ hash, status: "ok", address: receipt.contractAddress });
-      els.deployConfirm.hidden = true;
-      S.plan = null;
       setMsg(`배포 완료 — ${receipt.contractAddress}`, "ok");
       await loadStats();
     } else {
@@ -440,7 +467,7 @@ async function runDeploy() {
 
 async function runMint() {
   const chain = S.targetChain;
-  const address = activeAddress(chain);
+  const address = officialAddress(chain);
   if (!address) {
     setMsg("이 네트워크에는 아직 공식 컨트랙트가 등록되지 않았습니다. 발행 준비 중입니다.", "warn");
     return;
@@ -448,6 +475,8 @@ async function runMint() {
   if (!(await requireWallet()) || !(await ensureChain(chain))) return;
   try {
     setBusy(true);
+    const plan = { chain, account: S.account };
+    if (!(await confirmStillValid(plan))) return;
     const hash = await walletRpc("eth_sendTransaction", [{ from: S.account, to: address, data: encodeMint() }]);
     addTx({ kind: "mint", hash, chain, status: "pending" });
     setMsg("민팅 트랜잭션을 보냈습니다. 확정을 기다리는 중…");
@@ -481,7 +510,95 @@ async function waitReceipt(chain, hash, timeoutMs = 120000) {
   return null;
 }
 
+/** 이전에 보낸 배포 트랜잭션의 결과를 이어서 확인한다. (중복 배포 방지) */
+async function resumePendingDeploy() {
+  const p = S.pendingDeploy;
+  if (!p) return false;
+  const receipt = await rpcRead(p.chain, "eth_getTransactionReceipt", [p.hash]).catch(() => null);
+  if (!receipt) {
+    // 2시간이 지나도 영수증이 없으면 드롭·대체된 것으로 보고 잠금을 푼다(사용자가 Basescan에서 확인)
+    const stale = p.sentAt && Date.now() - p.sentAt > 2 * 3600 * 1000;
+    if (stale) {
+      S.pendingDeploy = null;
+      saveStore();
+      setMsg("보낸 배포 트랜잭션의 결과를 찾지 못했습니다. Basescan에서 확인한 뒤 필요하면 다시 배포해 주세요.", "warn");
+      render();
+      return false;
+    }
+    setMsg("보낸 배포 트랜잭션이 아직 확정되지 않았습니다. 잠시 뒤 '새로고침'을 눌러 주세요.", "warn");
+    render();
+    return true;
+  }
+  if (receipt.status === "0x1" && receipt.contractAddress) {
+    S.addresses[p.chain] = receipt.contractAddress;
+    addTx({ kind: "deploy", hash: p.hash, chain: p.chain, status: "ok", address: receipt.contractAddress });
+    setMsg(`배포 확정 — ${receipt.contractAddress}`, "ok");
+  } else {
+    addTx({ kind: "deploy", hash: p.hash, chain: p.chain, status: "err" });
+    setMsg("이전 배포 트랜잭션이 실패했습니다(status≠1). Basescan에서 확인해 주세요.", "err");
+  }
+  S.pendingDeploy = null;
+  saveStore();
+  await loadStats();
+  return true;
+}
+
+/** 발행자 시험 민팅 — 이 브라우저가 배포한 주소로만 보낸다(공개 민팅 대상과 별개). */
+async function runOwnerMint() {
+  const chain = S.targetChain;
+  const address = ownerAddress(chain);
+  if (!address) {
+    setMsg("먼저 배포하거나 주소를 입력해 주세요.", "warn");
+    return;
+  }
+  if (!(await requireWallet()) || !(await ensureChain(chain))) return;
+  try {
+    setBusy(true);
+    if (!(await confirmStillValid({ chain, account: S.account }))) return;
+    const hash = await walletRpc("eth_sendTransaction", [{ from: S.account, to: address, data: encodeMint() }]);
+    addTx({ kind: "mint", hash, chain, status: "pending" });
+    setMsg("시험 민팅을 보냈습니다. 확정을 기다리는 중…");
+    const receipt = await waitReceipt(chain, hash);
+    if (!receipt) {
+      addTx({ hash, status: "waiting" });
+      setMsg("아직 확정되지 않았습니다. Basescan에서 상태를 확인해 주세요.", "warn");
+    } else if (receipt.status === "0x1") {
+      addTx({ hash, status: "ok" });
+      setMsg(`시험 민팅 완료 — ${address}`, "ok");
+    } else {
+      addTx({ hash, status: "err" });
+      setMsg("시험 민팅이 확정되지 않았습니다.", "err");
+    }
+    await loadStats();
+  } catch (err) {
+    handleError(err, "시험 민팅");
+  } finally {
+    setBusy(false);
+    render();
+  }
+}
+
 /* ------------------------------ 공통 ------------------------------ */
+
+/** 전송 직전 가드: 확인 화면의 계획과 지갑의 실제 상태가 같은지 다시 읽어 확인한다. */
+async function confirmStillValid(plan) {
+  const chainNow = await readWalletChain().catch(() => null);
+  if (chainNow !== plan.chain) {
+    setMsg("지갑 네트워크가 바뀌어 전송을 중단했습니다. '배포 준비'부터 다시 해 주세요.", "warn");
+    S.plan = null;
+    els.deployConfirm.hidden = true;
+    return false;
+  }
+  const accounts = await walletRpc("eth_accounts").catch(() => []);
+  const current = (accounts && accounts[0]) || "";
+  if (current.toLowerCase() !== plan.account.toLowerCase()) {
+    setMsg("지갑 계정이 바뀌어 전송을 중단했습니다. 다시 확인해 주세요.", "warn");
+    S.plan = null;
+    els.deployConfirm.hidden = true;
+    return false;
+  }
+  return true;
+}
 
 async function requireWallet() {
   if (!hasProvider()) {
@@ -547,7 +664,7 @@ function setBusy(b) {
 /* ------------------------------ 렌더 ------------------------------ */
 
 function mintState() {
-  const address = activeAddress();
+  const address = officialAddress();
   if (!address) return { key: "no-contract", text: "발행 준비 중", hint: "이 네트워크에는 아직 공식 컨트랙트가 등록되지 않았습니다." };
   if (S.readError) {
     return { key: "read-error", text: "상태 확인 실패", hint: "컨트랙트 상태를 읽지 못했습니다. '새로고침'을 눌러 주세요." };
@@ -572,7 +689,9 @@ function mintState() {
 
 function render() {
   const chain = CFG.chains[S.targetChain];
-  const address = activeAddress();
+  const official = officialAddress();
+  const owner = ownerAddress();
+  const display = displayAddress();
   const mint = mintState();
 
   document.body.dataset.mode = S.mode;
@@ -616,29 +735,36 @@ function render() {
 
   // 상태
   els.stNetwork.textContent = chain ? chain.name : "—";
-  if (address && chain) {
-    els.stContract.innerHTML = `<a class="link mono" href="${chain.explorer}/address/${address}#code" target="_blank" rel="noopener">${shortAddress(address)}</a>`;
+  if (official && chain) {
+    els.stContract.innerHTML = `<a class="link mono" href="${chain.explorer}/address/${official}#code" target="_blank" rel="noopener">${shortAddress(official)}</a>`;
+  } else if (S.mode === "owner" && owner) {
+    els.stContract.innerHTML = `<span class="mono">${shortAddress(owner)}</span><br><span class="muted small">발행자 로컬 · 공개 전</span>`;
   } else {
     els.stContract.textContent = "발행 준비 중";
   }
-  els.stSupply.textContent = S.stats ? `${S.stats.minted} / ${S.stats.max} (남은 ${S.stats.remaining})` : address ? "확인 중" : "—";
+  els.stSupply.textContent = S.stats ? `${S.stats.minted} / ${S.stats.max} (남은 ${S.stats.remaining})` : display ? "확인 중" : "—";
   els.stMine.textContent = !S.account ? "지갑 미연결" : mint.text;
 
-  // 배포 단계
+  // 배포 단계 (발행자 모드 전용)
   if (S.mode === "owner") {
-    els.deployNote.textContent = activeAddress()
-      ? "이 네트워크에는 배포된 컨트랙트가 있습니다. 주소를 바꾸려면 아래 입력창을 쓰세요."
-      : "이 네트워크에 아직 배포된 컨트랙트가 없습니다. 평생 한 번만 보내면 됩니다.";
-    els.deployBtn.disabled = S.busy || Boolean(activeAddress());
+    if (S.pendingDeploy) {
+      els.deployNote.textContent = "배포 트랜잭션이 확정을 기다리고 있습니다. '새로고침'으로 결과를 확인해 주세요.";
+    } else if (owner) {
+      els.deployNote.textContent = "이 네트워크에 이 브라우저로 배포한 컨트랙트가 있습니다. 주소를 바꾸려면 아래 입력창을 쓰세요.";
+    } else {
+      els.deployNote.textContent = "이 네트워크에 아직 배포된 컨트랙트가 없습니다. 평생 한 번만 보내면 됩니다.";
+    }
+    els.deployBtn.disabled = S.busy || Boolean(owner) || Boolean(S.pendingDeploy);
+    els.ownerTest.hidden = !owner || Boolean(S.pendingDeploy);
   }
 
-  // 민팅 영역
+  // 민팅 영역 — 대상은 언제나 공식 주소
   els.signChain.textContent = chain ? `${chain.name} (chainId ${S.targetChain})` : "—";
-  if (address) {
-    els.signContract.textContent = address;
-    els.signExplorer.innerHTML = `<a class="link" href="${chain.explorer}/address/${address}#code" target="_blank" rel="noopener">Basescan에서 컨트랙트 보기</a>`;
+  if (official) {
+    els.signContract.textContent = official;
+    els.signExplorer.innerHTML = `<a class="link" href="${chain.explorer}/address/${official}#code" target="_blank" rel="noopener">Basescan에서 컨트랙트 보기</a>`;
   } else {
-    els.signContract.textContent = "아직 배포 전";
+    els.signContract.textContent = "공식 주소 등록 전(발행 준비 중)";
     els.signExplorer.textContent = "—";
   }
 
@@ -760,7 +886,10 @@ els.copyAccountBtn.addEventListener("click", async () => {
     setMsg("복사가 막힌 브라우저입니다. 주소를 길게 눌러 직접 복사해 주세요.", "warn");
   }
 });
-els.refreshBtn.addEventListener("click", loadStats);
+els.refreshBtn.addEventListener("click", async () => {
+  if (await resumePendingDeploy()) return;
+  await loadStats();
+});
 els.qrToggleBtn.addEventListener("click", () => {
   if (els.qrBox.hidden) openQr();
   else {
@@ -778,6 +907,7 @@ els.deployCancelBtn.addEventListener("click", () => {
 });
 els.deployConfirmBtn.addEventListener("click", runDeploy);
 els.mintBtn.addEventListener("click", runMint);
+els.ownerMintBtn.addEventListener("click", runOwnerMint);
 els.useExistingBtn.addEventListener("click", () => {
   els.existingRow.hidden = !els.existingRow.hidden;
   if (!els.existingRow.hidden) els.existingInput.focus();
@@ -869,12 +999,17 @@ async function init() {
     }
   }
 
-  await loadStats();
+  if (S.pendingDeploy) {
+    await resumePendingDeploy();
+  } else {
+    await loadStats();
+  }
   render();
 
-  const addr = activeAddress();
-  if (addr) setMsg(`이 네트워크의 컨트랙트는 ${addr} 입니다.`);
-  else if (S.mode === "visitor") setMsg("이 네트워크에는 아직 공식 컨트랙트가 등록되지 않았습니다. 발행 준비 중입니다.");
+  const official = officialAddress();
+  if (official) setMsg(`이 네트워크의 공식 컨트랙트는 ${official} 입니다.`);
+  else if (S.mode === "owner" && ownerAddress()) setMsg(`발행자 로컬 주소 ${ownerAddress()} — 공개 민팅은 아직 열리지 않았습니다(공식 주소 등록 필요).`);
+  else setMsg("이 네트워크에는 아직 공식 컨트랙트가 등록되지 않았습니다. 발행 준비 중입니다.");
 }
 
 init();
