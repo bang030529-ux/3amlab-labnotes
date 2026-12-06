@@ -126,15 +126,20 @@ function loadStore() {
     S.addresses = raw.addresses || {};
     const t = Number(raw.targetChain);
     S.targetChain = CHAIN_IDS.includes(t) ? t : 84532;
+    S.chainChosen = raw.chainChosen === true;
   } catch {
     S.addresses = {};
     S.targetChain = 84532;
+    S.chainChosen = false;
   }
 }
 
 function saveStore() {
   try {
-    localStorage.setItem(STORE_KEY, JSON.stringify({ addresses: S.addresses, targetChain: S.targetChain }));
+    localStorage.setItem(
+      STORE_KEY,
+      JSON.stringify({ addresses: S.addresses, targetChain: S.targetChain, chainChosen: S.chainChosen === true })
+    );
   } catch {
     /* 저장이 막힌 브라우저에서도 페이지는 동작해야 한다 */
   }
@@ -182,7 +187,11 @@ async function connect() {
     const accounts = await walletRpc("eth_requestAccounts");
     S.account = accounts && accounts[0] ? accounts[0] : null;
     S.walletChain = parseInt(await walletRpc("eth_chainId"), 16);
-    if (CHAIN_IDS.includes(S.walletChain) && !officialAddress(S.targetChain)) S.targetChain = S.walletChain;
+    if (!S.chainChosen && CHAIN_IDS.includes(S.walletChain)) {
+      S.targetChain = S.walletChain;
+      S.chainChosen = true;
+      saveStore();
+    }
     await loadStats();
     setMsg("지갑이 연결됐습니다.");
   } catch (err) {
@@ -274,7 +283,9 @@ async function verifyContract(chain, address) {
 
 async function switchTo(chain) {
   S.targetChain = chain;
+  S.chainChosen = true;
   S.plan = null;
+  setMsg("");
   els.deployConfirm.hidden = true;
   saveStore();
   render();
@@ -587,7 +598,7 @@ function render() {
     els.accountLabel.textContent = S.account;
     els.walletChainNote.textContent = chainOk
       ? `지갑 네트워크: ${CFG.chains[S.walletChain]?.name ?? S.walletChain}`
-      : `지갑은 ${CFG.chains[S.walletChain]?.name ?? S.walletChain}에 연결돼 있습니다. '${chain.name}로 전환'을 누르세요.`;
+      : `지갑은 ${CFG.chains[S.walletChain]?.name ?? S.walletChain}에 연결돼 있습니다. 아래 네트워크 버튼에서 ${chain.name}를 고르면 지갑 전환을 요청합니다.`;
   }
 
   // 네트워크
@@ -840,7 +851,7 @@ async function init() {
       if (accounts && accounts[0]) {
         S.account = accounts[0];
         S.walletChain = parseInt(await walletRpc("eth_chainId"), 16);
-        if (CHAIN_IDS.includes(S.walletChain) && !officialAddress(S.targetChain)) S.targetChain = S.walletChain;
+        if (!S.chainChosen && CHAIN_IDS.includes(S.walletChain)) S.targetChain = S.walletChain;
       }
     } catch {
       /* 연결 권한이 없으면 미연결 상태로 둔다 */
