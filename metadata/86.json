@@ -39,10 +39,6 @@
     {
       "trait_type": "Mint Price",
       "value": "0 ETH"
-    },
-    {
-      "trait_type": "Network",
-      "value": "Base"
     }
   ],
   "properties": {

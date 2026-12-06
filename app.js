@@ -722,6 +722,8 @@ function openQr() {
   els.qrToggleBtn.setAttribute("aria-expanded", "true");
   const link = metaMaskDeepLink();
   els.deepLink.href = link;
+  const qrUrl = document.getElementById("qrUrl");
+  if (qrUrl) qrUrl.textContent = link;
   drawQr(link);
 }
 

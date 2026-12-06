@@ -83,7 +83,7 @@ body {
 .btn:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 .btn-primary { background: var(--teal); color: #04120f; }
 .btn-primary:hover { background: #4be8d2; }
-.btn-ghost { background: transparent; color: var(--text); border-color: var(--line); }
+.btn-ghost { background: transparent; color: var(--text); border-color: #3a4d6b; }
 .btn-ghost:hover { border-color: #2c405f; background: rgba(255,255,255,0.03); }
 .btn-sm { padding: 8px 14px; font-size: 13px; border-radius: 10px; }
 .btn-wide { width: 100%; }
