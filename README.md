@@ -23,6 +23,17 @@ Base 네트워크에서 동작하는 **무료(0 ETH) ERC-721 발행 페이지**�
 | 로열티 | 0% |
 | 관리자 | 없음 (owner·업그레이드·인출 함수 없음) |
 
+## 이 바이트코드가 이 소스에서 나왔는지 확인하기
+
+```bash
+cd verify
+npm install      # solc 0.8.39+commit.ce47f2c8.Emscripten.clang
+npm start        # standard-json-input.json → 재컴파일 → config.js 와 바이트 단위 비교
+```
+
+생성 바이트코드(생성자 인자 제외) SHA-256: 49abd8f80e0364c6b746a6786a63fc6e12e67660a264bb8f9502e3f57c6b9c45
+같은 값이 contracts/BUILD-SHA256.txt 에도 기록되어 있습니다.
+
 ## 라이선스
 
 - 코드: MIT

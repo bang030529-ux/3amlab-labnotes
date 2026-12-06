@@ -1,0 +1,12 @@
+{
+  "name": "3amlab-labnotes-verify",
+  "private": true,
+  "type": "module",
+  "description": "공개 소스에서 배포 바이트코드를 재현하는 검증 스크립트",
+  "scripts": {
+    "start": "node verify-build.mjs"
+  },
+  "dependencies": {
+    "solc": "0.8.39"
+  }
+}
