@@ -785,7 +785,7 @@ function render() {
             ? "발행 준비 중"
             : mint.key === "read-error"
               ? "상태를 다시 확인해 주세요"
-              : "무료로 1장 받기";
+              : "1장 무료로 받기";
   els.mintHint.textContent =
     mint.hint ||
     (S.targetChain === 84532
