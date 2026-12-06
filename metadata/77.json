@@ -1,0 +1,56 @@
+{
+  "name": "3AM LAB 실험노트 001 · SPECIMEN #077 — SCOPE",
+  "description": "오실로스코프 화면에 남은 감쇠 파형과 식은 커피. 그날 밤의 관측 기록이다. 이 카드는 3AM LAB 실험노트 001(Lab Notes 001)의 '관찰(Observation)' 기록을 카드로 인쇄한 26판 표본 SPECIMEN #077이다.\n\n보유자는 실험노트 아카이브의 확장판 1호를 열람할 수 있다(지금은 누구나 볼 수 있는 공개본으로 제공). 민팅 대금은 0 ETH이고 발행자 로열티는 0%다. 네트워크 가스는 별도이며 컨트랙트가 받지 않는다. 이 카드는 투자 상품이 아니고, 가격·수익·향후 발행 배정을 약속하지 않는다.\n\n화면의 무늬와 수치는 설명을 위한 가상 데이터이며 실제 측정값이 아니다. 아트워크는 AI 생성 이미지에 3AM LAB이 프레임과 캡션을 합성했다.",
+  "image": "https://bang030529-ux.github.io/3amlab-labnotes/assets/labpass-002-card.png",
+  "external_url": "https://www.youtube.com/@3amlab_kr",
+  "attributes": [
+    {
+      "trait_type": "Experiment",
+      "value": "001"
+    },
+    {
+      "trait_type": "Specimen",
+      "value": 77
+    },
+    {
+      "trait_type": "Stage",
+      "value": "Observation"
+    },
+    {
+      "trait_type": "Instrument",
+      "value": "Analog oscilloscope"
+    },
+    {
+      "trait_type": "Shift",
+      "value": "03:00 KST"
+    },
+    {
+      "trait_type": "Print",
+      "value": 26
+    },
+    {
+      "trait_type": "Data",
+      "value": "Illustrative (not measured)"
+    },
+    {
+      "trait_type": "Edition",
+      "value": "100 max"
+    },
+    {
+      "trait_type": "Mint Price",
+      "value": "0 ETH"
+    },
+    {
+      "trait_type": "Network",
+      "value": "Base"
+    }
+  ],
+  "properties": {
+    "ai_roles": [
+      "Pickle: execution",
+      "ChatGPT: analysis",
+      "Gemini: research"
+    ],
+    "ai_disclosure": "아트워크는 AI 생성 이미지 · 3AM LAB 편집. 설명문은 AI 보조 작성 후 사람이 검토."
+  }
+}

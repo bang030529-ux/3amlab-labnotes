@@ -1,0 +1,8 @@
+{
+  "name": "3AM LAB — 실험노트 001 (Lab Notes 001)",
+  "description": "3AM LAB의 반도체 학습 기록을 카드로 남기는 무료(0 ETH) ERC-721 컬렉션입니다. 총 100장, 지갑당 1장, 발행자 로열티 0%입니다. 민팅 가격은 0 ETH이며 컨트랙트에는 결제를 받는 함수가 없습니다. 이 컬렉션은 투자 상품이 아니고 가격·수익·향후 발행 배정을 약속하지 않습니다.",
+  "image": "https://bang030529-ux.github.io/3amlab-labnotes/assets/collection-card.png",
+  "external_link": "https://www.youtube.com/@3amlab_kr",
+  "seller_fee_basis_points": 0,
+  "collaborators": []
+}

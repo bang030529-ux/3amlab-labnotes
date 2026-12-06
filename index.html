@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>3AM LAB — 실험노트 001 · 무료 발행 데모</title>
+<meta name="description" content="3AM LAB 실험노트 001(Lab Notes 001) 무료 발행 페이지. 민팅 가격 0 ETH, Base 네트워크. 지갑에서 직접 배포·민팅합니다." />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23070b14'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%2335e0c8' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='%23f0b35e'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"></span>
+      <span class="brand-name">3AM LAB</span>
+      <span class="brand-sep">/</span>
+      <span class="brand-sub">실험노트 001</span>
+    </div>
+    <div class="topbar-right">
+      <span class="chip" id="netChip">네트워크 확인 중</span>
+      <button class="btn btn-ghost btn-sm" id="connectBtn" type="button">지갑 연결</button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero wrap">
+    <div class="hero-copy">
+      <p class="eyebrow">LAB NOTES 001 · BASE</p>
+      <h1>새벽 3시의 실험 기록을<br />카드 한 장으로.</h1>
+      <p class="lede">
+        실험노트 001은 반도체 실험의 가설·관찰·다음 실험을 카드로 남기는 무료(0 ETH) ERC-721입니다.
+        민팅 가격은 0 ETH이고, 컨트랙트에는 결제를 받는 경로 자체가 없습니다.
+      </p>
+      <ul class="facts">
+        <li><strong>0 ETH</strong> 민팅 · 로열티 0%</li>
+        <li><strong>100장</strong> 한정 · 지갑당 1장</li>
+        <li><strong>관리자 없음</strong> · 배포 후 변경 불가</li>
+      </ul>
+      <div class="hero-actions">
+        <button class="btn btn-primary" id="heroCta" type="button">카드 받기</button>
+        <a class="btn btn-ghost" href="#check" id="checkLink">발행 상태 보기</a>
+      </div>
+      <p class="fineprint" id="pilotNote">이 페이지는 Base 네트워크에서 동작합니다. 테스트넷(Base Sepolia)에서 먼저 연습할 수 있습니다.</p>
+    </div>
+    <div class="hero-art">
+      <figure class="card-stack">
+        <img src="./assets/labpass-001-card.png" alt="실험노트 001 카드 — 웨이퍼 표면의 박막 간섭 무늬" width="520" height="520" />
+        <img class="card-back" src="./assets/labpass-002-card.png" alt="실험노트 001 카드 — 오실로스코프 파형" width="520" height="520" />
+      </figure>
+    </div>
+  </section>
+
+  <section class="wrap panel" id="check">
+    <div class="panel-head">
+      <h2>지금 상태</h2>
+      <button class="btn btn-ghost btn-sm" id="refreshBtn" type="button">새로고침</button>
+    </div>
+    <dl class="status-grid">
+      <div>
+        <dt>네트워크</dt>
+        <dd id="stNetwork">—</dd>
+      </div>
+      <div>
+        <dt>컨트랙트</dt>
+        <dd id="stContract">—</dd>
+      </div>
+      <div>
+        <dt>발행 / 남은 수량</dt>
+        <dd id="stSupply">—</dd>
+      </div>
+      <div>
+        <dt>내 지갑</dt>
+        <dd id="stMine">—</dd>
+      </div>
+    </dl>
+    <p class="status-msg" id="statusMsg" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="wrap steps">
+    <article class="step" id="step-wallet">
+      <header class="step-head">
+        <span class="step-no">1</span>
+        <div>
+          <h2>지갑 연결</h2>
+          <p>키는 3AM LAB에 오지 않습니다. 서명과 가스는 사용자 지갑에서 직접 나갑니다.</p>
+        </div>
+      </header>
+      <div class="step-body">
+        <div id="walletDisconnected">
+          <div class="row">
+            <button class="btn btn-primary" id="mmConnectBtn" type="button">MetaMask로 연결</button>
+            <button class="btn btn-ghost" id="qrToggleBtn" type="button" aria-expanded="false">QR로 연결</button>
+          </div>
+          <div class="qr-box" id="qrBox" hidden>
+            <div class="qr-frame" id="qrTarget" aria-label="MetaMask 연결용 QR 코드"></div>
+            <div class="qr-copy">
+              <p><strong>휴대폰으로 찍어 주세요.</strong></p>
+              <p>카메라나 MetaMask 스캐너로 QR을 찍으면 MetaMask 앱 안에서 이 페이지가 열리고, 거기서 서명하면 됩니다.</p>
+              <p class="muted" id="qrFallbackNote">QR이 안 된다면 아래 링크를 직접 열어도 됩니다.</p>
+              <a class="link" id="deepLink" href="#">MetaMask 앱에서 이 페이지 열기</a>
+            </div>
+          </div>
+          <p class="muted small">MetaMask 앱이 없다면 앱스토어에서 설치한 뒤, 앱 안의 브라우저로 이 주소를 열어 주세요.</p>
+        </div>
+        <div id="walletConnected" hidden>
+          <div class="wallet-row">
+            <span class="dot" aria-hidden="true"></span>
+            <span class="mono" id="accountLabel">—</span>
+            <button class="btn btn-ghost btn-sm" id="disconnectBtn" type="button">연결 해제</button>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <article class="step" id="step-network">
+      <header class="step-head">
+        <span class="step-no">2</span>
+        <div>
+          <h2>네트워크 선택</h2>
+          <p>연습은 Base Sepolia에서, 실제 발행은 Base에서. 언제든 바꿀 수 있습니다.</p>
+        </div>
+      </header>
+      <div class="step-body">
+        <div class="segmented" role="group" aria-label="네트워크 선택">
+          <button class="seg" data-chain="84532" type="button">
+            <span>Base Sepolia</span><small>테스트넷 · 무료 테스트 ETH</small>
+          </button>
+          <button class="seg" data-chain="8453" type="button">
+            <span>Base</span><small>메인넷 · 실제 가스비</small>
+          </button>
+        </div>
+        <p class="muted small" id="networkNote"></p>
+      </div>
+    </article>
+
+    <article class="step" id="step-deploy">
+      <header class="step-head">
+        <span class="step-no">3</span>
+        <div>
+          <h2>컨트랙트 배포</h2>
+          <p>아직 이 네트워크에 배포된 컨트랙트가 없습니다. 지갑에서 한 번만 보내면 됩니다.</p>
+        </div>
+      </header>
+      <div class="step-body">
+        <label class="field">
+          <span>발행 기간</span>
+          <select id="durationSelect">
+            <option value="7">배포일로부터 7일</option>
+            <option value="30" selected>배포일로부터 30일</option>
+            <option value="90">배포일로부터 90일</option>
+          </select>
+        </label>
+        <div class="row">
+          <button class="btn btn-primary" id="deployBtn" type="button">배포 준비</button>
+          <button class="btn btn-ghost" id="useExistingBtn" type="button">이미 배포된 주소 입력</button>
+        </div>
+        <div class="confirm-box" id="deployConfirm" hidden>
+          <h3>보낼 트랜잭션 1건</h3>
+          <dl class="kv">
+            <div><dt>하는 일</dt><dd>컨트랙트 배포(생성자 실행)</dd></div>
+            <div><dt>받는 사람</dt><dd>없음 — 3AM LAB에 가는 돈은 0원</dd></div>
+            <div><dt>예상 가스</dt><dd id="deployGas">계산 중…</dd></div>
+            <div><dt>발행 기간</dt><dd id="deployWindow">—</dd></div>
+            <div><dt>메타데이터 주소</dt><dd class="mono break" id="deployBaseUri">—</dd></div>
+          </dl>
+          <div class="row">
+            <button class="btn btn-primary" id="deployConfirmBtn" type="button">배포 실행</button>
+            <button class="btn btn-ghost" id="deployCancelBtn" type="button">취소</button>
+          </div>
+        </div>
+        <div class="row" id="existingRow" hidden>
+          <label class="field grow">
+            <span>배포된 컨트랙트 주소</span>
+            <input id="existingInput" type="text" inputmode="latin" spellcheck="false" placeholder="0x…" autocomplete="off" />
+          </label>
+          <button class="btn btn-primary" id="existingSave" type="button">사용</button>
+        </div>
+      </div>
+    </article>
+
+    <article class="step" id="step-mint">
+      <header class="step-head">
+        <span class="step-no">4</span>
+        <div>
+          <h2>카드 1장 받기</h2>
+          <p>0 ETH. 지갑당 평생 1장, 발행 기간 안에서 선착순 100장입니다.</p>
+        </div>
+      </header>
+      <div class="step-body">
+        <button class="btn btn-primary btn-wide" id="mintBtn" type="button">무료로 1장 받기</button>
+        <p class="muted small" id="mintHint">가스비만 사용자 지갑에서 나갑니다. 발행자에게 가는 금액은 0원입니다.</p>
+        <div class="tx-list" id="txList"></div>
+      </div>
+    </article>
+  </section>
+
+  <section class="wrap panel" id="about">
+    <h2>이 카드에 대해</h2>
+    <div class="about-grid">
+      <div>
+        <h3>무엇인가</h3>
+        <p>3AM LAB의 반도체 학습 기록을 카드로 남기는 실험입니다. 카드에는 실험 단계(가설·관찰·다음 실험), 사용한 장비, 새벽 3시 교대조 같은 정보가 메타데이터로 붙습니다.</p>
+      </div>
+      <div>
+        <h3>무엇이 아닌가</h3>
+        <p>투자 상품이 아니고, 수익이나 가격 상승을 약속하지 않습니다. 미래 발행이나 에어드롭 배정도 약속하지 않습니다. 발행자 로열티는 0%입니다.</p>
+      </div>
+      <div>
+        <h3>누가 통제하나</h3>
+        <p>배포 후에는 아무도 컨트랙트를 바꿀 수 없습니다. 소유자(owner) 함수, 관리자 민팅, 업그레이드, 자금 인출 기능을 넣지 않았습니다.</p>
+      </div>
+      <div>
+        <h3>지갑과 개인정보</h3>
+        <p>이 페이지는 개인키나 시드 구문을 받지 않고 저장하지 않습니다. 서명은 사용자의 지갑 앱에서만 일어납니다.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap panel" id="tech">
+    <details>
+      <summary>검증 정보 (배포 파라미터 · calldata)</summary>
+      <dl class="kv">
+        <div><dt>컨트랙트</dt><dd>LabPassNFT · ERC-721 · <span id="compilerLabel">solc 0.8.39</span></dd></div>
+        <div><dt>배포 바이트코드 해시</dt><dd class="mono break" id="bytecodeHash">—</dd></div>
+        <div><dt>생성자 인자</dt><dd class="mono break" id="ctorPreview">—</dd></div>
+        <div><dt>함수</dt><dd class="mono break">mint() · totalMinted() · remaining() · hasMinted(address) · tokenURI(uint256) · contractURI()</dd></div>
+        <div><dt>소스</dt><dd><a class="link" id="sourceLink" href="./contracts/LabPassNFT.sol">contracts/LabPassNFT.sol</a></dd></div>
+      </dl>
+      <p class="muted small">지갑에 보내는 트랜잭션은 두 종류뿐입니다. 배포는 바이트코드 + 생성자 인자, 민팅은 <span class="mono">0x1249c58b</span>(mint()) 4바이트입니다.</p>
+    </details>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <p>3AM LAB · 실험노트 001 (Lab Notes 001) · <a class="link" href="https://www.youtube.com/@3amlab_kr" rel="noopener">@3amlab_kr</a></p>
+  <p class="muted small">아트워크는 AI 생성 이미지에 3AM LAB이 프레임과 캡션을 합성했습니다. 화면의 무늬·수치는 설명을 위한 가상 데이터이며 측정값이 아닙니다.</p>
+</footer>
+
+<script src="./lib/qrcode.js"></script>
+<script src="./config.js"></script>
+<script type="module" src="./app.js"></script>
+</body>
+</html>
