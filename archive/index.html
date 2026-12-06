@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>3AM LAB — 실험노트 확장판 1호</title>
+<meta name="description" content="3AM LAB 실험노트 001의 확장판. 가설·관찰·다음 실험과, 이번 주에 실제로 막힌 지점을 기록했습니다." />
+<meta name="color-scheme" content="dark" />
+<link rel="stylesheet" href="../styles.css?v=20261207c" />
+<style>
+  .note-body { max-width: 68ch; }
+  .note-body h2 { margin: 34px 0 10px; font-size: 18px; }
+  .note-body h3 { margin: 22px 0 6px; font-size: 14.5px; color: var(--amber); }
+  .note-body p, .note-body li { font-size: 14.5px; color: #c3cfdf; }
+  .note-body ul { padding-left: 20px; }
+  .note-body li { margin: 4px 0; }
+  .note-top { padding: 56px 0 8px; }
+  .note-top h1 { margin: 6px 0 10px; font-size: clamp(26px, 4vw, 38px); letter-spacing: -.02em; }
+  .note-meta { color: var(--muted); font-size: 13px; }
+  .callout { border-left: 2px solid var(--teal-dim); padding: 4px 0 4px 14px; margin: 18px 0; color: #c3cfdf; font-size: 14px; }
+  .backlink { display: inline-block; margin-top: 34px; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"></span>
+      <span class="brand-name">3AM LAB</span>
+      <span class="brand-sep">/</span>
+      <span class="brand-sub">확장판 1호</span>
+    </div>
+    <div class="topbar-right">
+      <a class="btn btn-ghost btn-sm" href="../">발행 페이지로</a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap note-body">
+  <section class="note-top">
+    <p class="eyebrow">EXPANDED NOTE 01</p>
+    <h1>실험노트 확장판 1호 — 새벽 3시의 실패 기록</h1>
+    <p class="note-meta">2026-12-07 · 3AM LAB · 누구나 열람 가능</p>
+    <p class="callout">
+      카드에는 요약만 싣습니다. 확장판에는 그날 실제로 무엇을 시도했고 어디서 막혔는지를 남깁니다.
+      이번 호는 “무자본으로 NFT를 발행할 수 있는가”를 이틀 동안 직접 해 본 기록입니다.
+    </p>
+  </section>
+
+  <h2>1. 가설 (Hypothesis)</h2>
+  <p>
+    “지갑과 컨트랙트만 있으면, 돈을 한 푼 쓰지 않고도 반도체 실험 기록을 NFT로 남길 수 있다.”
+    검증할 조건은 세 가지였습니다.
+  </p>
+  <ul>
+    <li>발행 비용이 0원이어도 컨트랙트·메타데이터·발행 페이지가 모두 실제로 동작한다.</li>
+    <li>사용자는 자기 지갑에서만 서명하고, 발행자는 아무 권한도 갖지 않는다.</li>
+    <li>발행에 드는 돈은 네트워크 가스비뿐이며, 그 금액이 몇십 원 수준이다.</li>
+  </ul>
+
+  <h2>2. 관찰 (Observation)</h2>
+  <h3>통과한 것</h3>
+  <ul>
+    <li>ERC-721 컨트랙트는 OpenZeppelin 5.6.1 + solc 0.8.39로 컴파일되고, 테스트 16건이 모두 통과했습니다(무료 민팅, 1인 1장, 기간 제한, 상한 100, 컨트랙트 경유 대량 수집 차단 포함).</li>
+    <li>발행 페이지가 지갑에 보내는 calldata를 그대로 재현해 로컬 EVM에서 배포 → 민팅 → tokenURI 조회까지 확인했습니다.</li>
+    <li>페이지에 실린 바이트코드는 공개 소스에서 다시 컴파일한 결과와 바이트 단위로 같았습니다(SHA-256 49abd8f8…6b9c45).</li>
+    <li>메타데이터 100장분과 카드 이미지를 GitHub Pages에 올려 실제 URL로 접근되는 것을 확인했습니다.</li>
+  </ul>
+
+  <h3>막힌 것</h3>
+  <ul>
+    <li><strong>테스트넷 ETH</strong>: Base Sepolia 파우셋은 대부분 로그인이나 메인넷 잔액을 요구합니다. 그래서 테스트넷 실배포는 지갑 서명이 있는 사용자 단계로 미뤘습니다.</li>
+    <li><strong>WalletConnect</strong>: v2 릴레이는 무료 projectId(계정)가 있어야 붙습니다. 이번 버전은 MetaMask 앱 딥링크와 주입된 지갑으로 연결하고, QR은 그 딥링크를 담았습니다.</li>
+    <li><strong>전시</strong>: OpenSea는 2025년에 테스트넷 지원을 종료했습니다. 확인은 Basescan과 지갑에서 합니다.</li>
+  </ul>
+
+  <h2>3. 다음 실험 (Next experiment)</h2>
+  <ul>
+    <li>폰 MetaMask에서 Base Sepolia로 배포 → Basescan 소스 검증 → 1장 민팅까지 리허설.</li>
+    <li>리허설에서 확인한 주소를 페이지의 공식 주소로 고정하고, 그때부터 방문자 민팅을 연다.</li>
+    <li>민팅을 누른 사람이 “무엇을 서명하는지” 화면에서 확인할 수 있는지 3명에게 물어본다.</li>
+    <li>다음 컬렉션은 카드 아트를 3종에서 늘리고, 발행 기간을 짧게 가져간다.</li>
+  </ul>
+
+  <p class="callout">
+    이 기록은 마케팅 문구가 아니라 작업 일지입니다. 실패한 경로를 지우지 않고 남겨 두면,
+    다음에 같은 밤을 다시 보내지 않아도 됩니다.
+  </p>
+
+  <a class="btn btn-ghost backlink" href="../">← 발행 페이지로 돌아가기</a>
+</main>
+
+<footer class="wrap foot">
+  <p>3AM LAB · <a class="link" href="https://www.youtube.com/@3amlab_kr" rel="noopener">@3amlab_kr</a></p>
+</footer>
+</body>
+</html>

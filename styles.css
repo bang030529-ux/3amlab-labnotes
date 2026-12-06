@@ -268,3 +268,29 @@ details .kv { margin-top: 18px; }
   html { scroll-behavior: auto; }
   * { transition: none !important; }
 }
+
+/* ---------- 2026-12-07 리뷰 반영 ---------- */
+body[data-mode="visitor"] .owner-only { display: none !important; }
+
+.wallet-row { flex-wrap: wrap; }
+.wallet-row .addr { font-size: 12.5px; overflow-wrap: anywhere; }
+.btn-sm { min-height: 40px; }
+@media (max-width: 560px) { .btn-sm { min-height: 44px; } }
+.btn { min-height: 46px; }
+
+.tag {
+  font-size: 11px; font-weight: 600; letter-spacing: .02em; color: var(--amber);
+  border: 1px solid #4a3a1f; background: rgba(240,179,94,.08);
+  padding: 2px 8px; border-radius: 999px; vertical-align: middle; margin-left: 6px;
+}
+
+.signbox {
+  border: 1px solid var(--line-soft); background: rgba(7,11,20,.55);
+  border-radius: 12px; padding: 14px 16px; margin-bottom: 14px;
+}
+.signbox .kv > div { grid-template-columns: 78px 1fr; }
+
+.phone-hint { display: none; margin: 12px 0 0; }
+@media (max-width: 860px) { .phone-hint { display: block; } }
+
+.tx.waiting { border-color: rgba(240,179,94,.45); }

@@ -1,10 +1,14 @@
 /**
  * 빌드가 만드는 파일입니다. 손으로 고치지 말고 scripts/build-site.mjs 의 SITE_URL 을 고친 뒤 다시 빌드하세요.
- * (생성 시각: 2026-12-06T19:25:21.565Z)
+ * (생성 시각: 2026-12-06T19:38:46.689Z)
  */
 window.APP_CONFIG = {
   "site": "https://bang030529-ux.github.io/3amlab-labnotes/",
   "metadataBaseUri": "https://bang030529-ux.github.io/3amlab-labnotes/metadata/",
+  "official": {
+    "8453": null,
+    "84532": null
+  },
   "contract": {
     "name": "3AM LAB - Lab Notes 001",
     "symbol": "LABNOTE",
