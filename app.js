@@ -669,6 +669,13 @@ function render() {
   renderTxs();
 }
 
+function addTx(tx) {
+  const found = S.txs.findIndex((t) => t.hash === tx.hash);
+  if (found >= 0) S.txs[found] = { ...S.txs[found], ...tx };
+  else S.txs.unshift(tx);
+  renderTxs();
+}
+
 function renderTxs() {
   els.txList.innerHTML = "";
   for (const tx of S.txs) {
