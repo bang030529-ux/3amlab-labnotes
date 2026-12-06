@@ -363,6 +363,8 @@ function buildPlan() {
 async function prepareDeploy() {
   if (S.mode !== "owner") return;
   if (!(await requireWallet())) return;
+  // 가스 추정과 서명이 같은 체인에서 일어나도록 먼저 지갑 네트워크를 맞춘다
+  if (!(await ensureChain(S.targetChain))) return;
   if (activeAddress()) {
     els.existingRow.hidden = false;
     els.existingInput.focus();
