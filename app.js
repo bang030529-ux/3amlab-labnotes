@@ -56,6 +56,7 @@ const els = {
   mintBtn: document.getElementById("mintBtn"),
   mintHint: document.getElementById("mintHint"),
   txList: document.getElementById("txList"),
+  deployNote: document.getElementById("deployNote"),
   bytecodeHash: document.getElementById("bytecodeHash"),
   ctorPreview: document.getElementById("ctorPreview"),
   compilerLabel: document.getElementById("compilerLabel"),
@@ -288,18 +289,18 @@ async function runDeploy() {
     setBusy(true);
     const plan = planDeploy();
     const txHash = await rpc("eth_sendTransaction", [{ from: state.account, data: plan.data }]);
-    addTx({ kind: "deploy", hash: txHash, status: "pending" });
+    addTx({ kind: "deploy", hash: txHash, status: "pending", chain: state.targetChain });
     setMsg("배포 트랜잭션을 보냈습니다. 확정을 기다리는 중…");
     const receipt = await waitForReceipt(txHash);
     if (receipt && receipt.status === "0x1" && receipt.contractAddress) {
       state.addresses[state.targetChain] = receipt.contractAddress;
       saveStore();
-      addTx({ kind: "deploy", hash: txHash, status: "ok", address: receipt.contractAddress });
+      addTx({ kind: "deploy", hash: txHash, status: "ok", address: receipt.contractAddress, chain: state.targetChain });
       els.deployConfirm.hidden = true;
       setMsg(`배포 완료 — ${receipt.contractAddress}`, "ok");
       await refreshStats();
     } else {
-      addTx({ kind: "deploy", hash: txHash, status: "err" });
+      addTx({ kind: "deploy", hash: txHash, status: "err", chain: state.targetChain });
       setMsg("배포가 확정되지 않았습니다. Basescan에서 트랜잭션 상태를 확인해 주세요.", "err");
     }
   } catch (err) {
@@ -317,14 +318,14 @@ async function runMint() {
     setBusy(true);
     const data = encodeMint();
     const txHash = await rpc("eth_sendTransaction", [{ from: state.account, to: address, data }]);
-    addTx({ kind: "mint", hash: txHash, status: "pending" });
+    addTx({ kind: "mint", hash: txHash, status: "pending", chain: state.targetChain });
     setMsg("민팅 트랜잭션을 보냈습니다. 확정을 기다리는 중…");
     const receipt = await waitForReceipt(txHash);
     if (receipt && receipt.status === "0x1") {
-      addTx({ kind: "mint", hash: txHash, status: "ok" });
+      addTx({ kind: "mint", hash: txHash, status: "ok", chain: state.targetChain });
       setMsg("카드 1장을 받았습니다.", "ok");
     } else {
-      addTx({ kind: "mint", hash: txHash, status: "err" });
+      addTx({ kind: "mint", hash: txHash, status: "err", chain: state.targetChain });
       setMsg("민팅이 확정되지 않았습니다. 이미 발행했거나 발행 기간이 끝났을 수 있습니다.", "err");
     }
     await refreshStats();
@@ -474,6 +475,13 @@ function render() {
   els.stepDeploy.dataset.state = address ? "done" : "active";
   els.stepMint.dataset.state = address ? "active" : "locked";
 
+  // 3단계 안내 문구
+  if (address) {
+    els.deployNote.textContent = "이 네트워크에는 이미 배포된 컨트랙트가 있습니다. 아래 주소로 바로 민팅할 수 있어요.";
+  } else {
+    els.deployNote.textContent = "아직 이 네트워크에 배포된 컨트랙트가 없습니다. 지갑에서 한 번만 보내면 됩니다.";
+  }
+
   // 배포/민팅 버튼 문구
   els.deployBtn.textContent = address ? "이미 배포됨 (주소 입력으로 변경)" : "배포 준비";
   els.deployBtn.disabled = state.busy || Boolean(address);
@@ -520,7 +528,6 @@ function addTx(tx) {
 }
 
 function renderTxs() {
-  const chain = CFG.chains[state.targetChain];
   els.txList.innerHTML = "";
   for (const tx of txs) {
     const div = document.createElement("div");
@@ -537,6 +544,7 @@ function renderTxs() {
           : tx.status === "err"
             ? "카드 민팅 실패"
             : "카드 민팅 전송됨";
+    const chain = CFG.chains[tx.chain || state.targetChain];
     const link = chain ? `${chain.explorer}/tx/${tx.hash}` : "#";
     div.innerHTML = `<div class="tx-title">${title}</div>
       <a href="${link}" target="_blank" rel="noopener">${tx.hash}</a>
